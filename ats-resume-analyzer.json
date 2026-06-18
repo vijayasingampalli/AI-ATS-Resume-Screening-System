@@ -1,0 +1,393 @@
+{
+  "name": "My workflow 3",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "job Application Form",
+        "formDescription": "we'll get back soon",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Gmail",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "LinkedIn profile"
+            },
+            {
+              "fieldLabel": "Resume",
+              "fieldType": "file",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -1344,
+        -272
+      ],
+      "id": "ddfc20b1-4b6b-41c5-84d3-3c53e5af08ab",
+      "name": "On form submission",
+      "webhookId": "5178a0fb-3927-4caf-94d2-657e86be87f2"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1120,
+        -272
+      ],
+      "id": "466a9189-2c95-4df6-9ff6-45e2937ccd3b",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "= You are an ATS resume evaluator.\n\nReturn ONLY valid JSON.\n\n{\n  \"ats_score\": 0,\n  \"summary\": \"\"\n}\n\nRules:\n- ats_score must be a number from 0 to 100\n- summary must be under 50 words\n- no markdown\n- no code blocks\n- no extra text"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -896,
+        -272
+      ],
+      "id": "7bb20447-33d0-47b5-88c9-933127bbfd76",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -816,
+        -48
+      ],
+      "id": "22e1feb2-dc3e-42e0-98fc-8a9faa12c0fd",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "GWCjTNxTb47dUyAg",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": " const text = $input.first().json.text;\n\nconst parsed = JSON.parse(text);\n\nreturn [\n  {\n    json: parsed\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        -272
+      ],
+      "id": "2b154b97-44a8-4e96-8d8a-82a8c7d68ef3",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "fa9fd0a6-acbe-4e5e-9854-2cb2a587d7e9",
+              "leftValue": "={{ $json.ats_score }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -320,
+        -272
+      ],
+      "id": "59ec4141-e0bd-4d2c-b61b-3ad9714be0cf",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "17jrZH_a_HoalIj3dxb-_iWH8A1GfC41fB-tFsyf2Eng",
+          "mode": "list",
+          "cachedResultName": "shortlisted students",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17jrZH_a_HoalIj3dxb-_iWH8A1GfC41fB-tFsyf2Eng/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17jrZH_a_HoalIj3dxb-_iWH8A1GfC41fB-tFsyf2Eng/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Full Name": "={{ $('On form submission').item.json['Full Name'] }}",
+            "E-mail": "={{ $('On form submission').item.json.Gmail }}",
+            "Linkedin": "={{ $('On form submission').item.json['LinkedIn profile'] }}",
+            "AI Rating and Summary": "= {{ $json.ats_score + \"\\n\" + $json.summary }}",
+            "cv": "={{ $('On form submission').item.json.Resume[0].filename }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cv",
+              "displayName": "cv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Full Name",
+              "displayName": "Full Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "E-mail",
+              "displayName": "E-mail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Linkedin",
+              "displayName": "Linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AI Rating and Summary",
+              "displayName": "AI Rating and Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -96,
+        -272
+      ],
+      "id": "58d0db11-257d-48e7-bb2b-33bb2962bf1b",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "LhieKBekeCZiPGsJ",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "vijayasingampalli2006@gmail.com",
+        "subject": "New Candidate CV Awaiting review",
+        "message": "=Hello HR, A new CV has been successfully received in our system. Please review th $e candidate's details at your earliest conveni ence. \nCandidate Name: {{ $('On form submission').item.json['Full Name'] }}   \nCandidate E-mail: {{ $('On form submission').item.json.Gmail }}  \nCandidate Linkedin: {{ $('On form submission').item.json['LinkedIn profile'] }}\nCandidate AI Rating:{{ $json['AI Rating and Summary'] }}\n\nThank you for your attention. Best regards, Automated CV Screening",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        -272
+      ],
+      "id": "e852c2ca-2dff-49b0-9463-d66b0355d653",
+      "name": "Send a message",
+      "webhookId": "acf3f313-0f69-4902-b8b3-7c655ce5e23d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "iCNywwkos25dTiPv",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json.Gmail }}",
+        "subject": "we Have Recieved Your CV",
+        "message": "= Dear {{ $('On form submission').item.json['Full Name'] }},\n\nThank you for submitting your CV.\n\nWe have successfully received your application and will review it shortly.\n\nBest Regards,\nHR Team",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        -272
+      ],
+      "id": "93fdb84f-e377-4734-b002-05db69ee8f93",
+      "name": "Send a message1",
+      "webhookId": "b20daed2-f169-4ec2-956a-de239091881a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "iCNywwkos25dTiPv",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3ed4f6f2-5b16-4dc2-a0cf-ed0789e196a9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5ed7f310e084fb43ee1e26708029e8227dbff6a57c05728c88b758ba1bbd2a01"
+  },
+  "nodeGroups": [],
+  "id": "uMG4MdTuqsi8lITF",
+  "tags": []
+}
